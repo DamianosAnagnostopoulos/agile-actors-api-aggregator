@@ -55,6 +55,9 @@ builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<Gi
 builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IAggregationService, AggregationService>();
 
+// Singleton: one shared set of counters for the whole application.
+builder.Services.AddSingleton<IStatisticsService, StatisticsService>();
+
 WebApplication app = builder.Build();
 
 if (app.Environment.IsDevelopment())

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using ApiAggregator.Api.Clients;
 using ApiAggregator.Api.Models;
 using Microsoft.Extensions.Caching.Memory;
@@ -10,15 +11,18 @@ public class AggregationService : IAggregationService
 
     private readonly IEnumerable<IExternalApiClient> _clients;
     private readonly IMemoryCache _cache;
+    private readonly IStatisticsService _statistics;
     private readonly ILogger<AggregationService> _logger;
 
     public AggregationService(
         IEnumerable<IExternalApiClient> clients,
         IMemoryCache cache,
+        IStatisticsService statistics,
         ILogger<AggregationService> logger)
     {
         _clients = clients;
         _cache = cache;
+        _statistics = statistics;
         _logger = logger;
     }
 
@@ -101,10 +105,27 @@ public class AggregationService : IAggregationService
             return cachedItems;
         }
 
-        List<AggregatedItem> items = await client.GetItemsAsync(cancellationToken);
+        List<AggregatedItem> items = await GetItemsAndMeasureAsync(client, cancellationToken);
         _cache.Set(cacheKey, items, CacheDuration);
 
         return items;
+    }
+
+    // Times every real call to the external API, successful or not.
+    // Cache hits never get here, so they are not counted.
+    private async Task<List<AggregatedItem>> GetItemsAndMeasureAsync(IExternalApiClient client, CancellationToken cancellationToken)
+    {
+        Stopwatch stopwatch = Stopwatch.StartNew();
+
+        try
+        {
+            return await client.GetItemsAsync(cancellationToken);
+        }
+        finally
+        {
+            stopwatch.Stop();
+            _statistics.RecordRequest(client.Name, stopwatch.ElapsedMilliseconds);
+        }
     }
 
     private static SourceResult Available(string source, List<AggregatedItem> items)
