@@ -1,10 +1,35 @@
 using ApiAggregator.Api.Clients;
 using ApiAggregator.Api.Services;
+using Microsoft.Extensions.Http.Resilience;
+using Polly;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
+
+// Retries and timeouts for every HttpClient, so all external API clients get them.
+builder.Services.ConfigureHttpClientDefaults(http =>
+{
+    http.AddResilienceHandler("external-apis", pipeline =>
+    {
+        // Upper limit for the whole call, including all retries.
+        pipeline.AddTimeout(TimeSpan.FromSeconds(10));
+
+        // Retry transient failures (5xx, 408, 429, network errors, timeouts)
+        // with growing delays: ~0.5s, ~1s, ~2s.
+        pipeline.AddRetry(new HttpRetryStrategyOptions
+        {
+            MaxRetryAttempts = 3,
+            BackoffType = DelayBackoffType.Exponential,
+            Delay = TimeSpan.FromMilliseconds(500),
+            UseJitter = true
+        });
+
+        // Limit for a single attempt.
+        pipeline.AddTimeout(TimeSpan.FromSeconds(3));
+    });
+});
 
 // Each client gets its own HttpClient from IHttpClientFactory.
 builder.Services.AddHttpClient<OpenMeteoClient>(client =>

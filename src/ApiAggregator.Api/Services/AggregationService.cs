@@ -46,6 +46,8 @@ public class AggregationService : IAggregationService
     }
 
     // Items without a value (e.g. weather has no score) always go last, whatever the order.
+    // Two-level sort: first by "value is missing" (false sorts before true),
+    // then by the value itself. Like SQL's ORDER BY (Score IS NULL), Score.
     private static IEnumerable<AggregatedItem> Sort(IEnumerable<AggregatedItem> items, SortBy sortBy, SortOrder order)
     {
         if (sortBy == SortBy.Relevance)
