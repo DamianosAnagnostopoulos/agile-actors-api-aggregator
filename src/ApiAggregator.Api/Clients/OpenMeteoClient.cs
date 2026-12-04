@@ -12,33 +12,41 @@ public class OpenMeteoClient : IExternalApiClient
         _httpClient = httpClient;
     }
 
-    public string Name
-    {
-        get { return "OpenMeteo"; }
-    }
+    public string Name => "OpenMeteo";
 
     public async Task<List<AggregatedItem>> GetItemsAsync(CancellationToken cancellationToken)
     {
         OpenMeteoResponse? response =
             await _httpClient.GetFromJsonAsync<OpenMeteoResponse>(ApiUrls.OpenMeteo.CurrentWeather, cancellationToken);
 
-        List<AggregatedItem> items = new List<AggregatedItem>();
         if (response == null || response.Current == null)
         {
-            return items;
+            return new List<AggregatedItem>();
         }
 
-        DateTime localTime = DateTime.ParseExact(response.Current.Time, "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
-        TimeSpan offset = TimeSpan.FromSeconds(response.UtcOffsetSeconds);
+        return new List<AggregatedItem>
+        {
+            ToAggregatedItem(response.Current, response.UtcOffsetSeconds)
+        };
+    }
 
-        items.Add(new AggregatedItem
+    private AggregatedItem ToAggregatedItem(OpenMeteoCurrent current, int utcOffsetSeconds)
+    {
+        return new AggregatedItem
         {
             Source = Name,
             Category = "weather",
-            Title = $"Athens: {response.Current.Temperature}°C, wind {response.Current.WindSpeed} km/h",
-            Date = new DateTimeOffset(localTime, offset)
-        });
+            Title = $"Athens: {current.Temperature}°C, wind {current.WindSpeed} km/h",
+            Date = GetDate(current.Time, utcOffsetSeconds)
+        };
+    }
 
-        return items;
+    // Open-Meteo returns local time without an offset, and the offset as a separate field.
+    private static DateTimeOffset GetDate(string localTime, int utcOffsetSeconds)
+    {
+        DateTime time = DateTime.ParseExact(localTime, "yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture);
+        TimeSpan offset = TimeSpan.FromSeconds(utcOffsetSeconds);
+
+        return new DateTimeOffset(time, offset);
     }
 }
