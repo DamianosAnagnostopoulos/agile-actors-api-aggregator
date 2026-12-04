@@ -36,7 +36,9 @@ public class OpenMeteoClient : IExternalApiClient
         {
             Source = Name,
             Category = "weather",
-            Title = $"Athens: {current.Temperature}°C, wind {current.WindSpeed} km/h",
+            // Invariant culture, so the decimal separator is "." on every machine.
+            Title = string.Format(CultureInfo.InvariantCulture,
+                "Athens: {0}°C, wind {1} km/h", current.Temperature, current.WindSpeed),
             Date = GetDate(current.Time, utcOffsetSeconds)
         };
     }

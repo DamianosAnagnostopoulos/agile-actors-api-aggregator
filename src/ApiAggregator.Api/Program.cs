@@ -1,4 +1,5 @@
 using ApiAggregator.Api.Clients;
+using ApiAggregator.Api.Services;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
@@ -25,6 +26,8 @@ builder.Services.AddHttpClient<GitHubClient>(client =>
 builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<OpenMeteoClient>());
 builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<HackerNewsClient>());
 builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<GitHubClient>());
+
+builder.Services.AddScoped<IAggregationService, AggregationService>();
 
 WebApplication app = builder.Build();
 
