@@ -63,6 +63,28 @@ public class StatisticsServiceTests
     }
 
     [Fact]
+    public void GetRecentAverageResponseTime_UnknownApi_ReturnsNull()
+    {
+        StatisticsService service = new StatisticsService();
+
+        double? average = service.GetRecentAverageResponseTime("GitHub", TimeSpan.FromMinutes(5));
+
+        Assert.Null(average);
+    }
+
+    [Fact]
+    public void GetRecentAverageResponseTime_ReturnsAverageOfRecentRequests()
+    {
+        StatisticsService service = new StatisticsService();
+        service.RecordRequest("GitHub", 100);
+        service.RecordRequest("GitHub", 300);
+
+        double? average = service.GetRecentAverageResponseTime("GitHub", TimeSpan.FromMinutes(5));
+
+        Assert.Equal(200, average);
+    }
+
+    [Fact]
     public void RecordRequest_FromManyThreadsAtOnce_LosesNoUpdates()
     {
         StatisticsService service = new StatisticsService();

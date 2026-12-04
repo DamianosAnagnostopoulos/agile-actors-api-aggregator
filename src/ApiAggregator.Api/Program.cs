@@ -58,6 +58,9 @@ builder.Services.AddScoped<IAggregationService, AggregationService>();
 // Singleton: one shared set of counters for the whole application.
 builder.Services.AddSingleton<IStatisticsService, StatisticsService>();
 
+// Checks the statistics every minute and logs a warning when an API slows down.
+builder.Services.AddHostedService<AnomalyDetectionService>();
+
 WebApplication app = builder.Build();
 
 if (app.Environment.IsDevelopment())

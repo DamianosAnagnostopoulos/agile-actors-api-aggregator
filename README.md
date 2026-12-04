@@ -126,6 +126,9 @@ tests/ApiAggregator.Tests/
   Filtering and sorting run on the cached data. Failures are not cached.
 - **Statistics.** `StatisticsService` is a singleton shared by all requests. It is thread-safe:
   a `ConcurrentDictionary` holds one set of counters per API, updated with `Interlocked`.
+- **Anomaly detection.** `AnomalyDetectionService` is a background service that runs every
+  minute. If an API's average response time over the last 5 minutes is more than 50% slower
+  than its overall average, it logs a warning.
 
 ## Adding a new API
 
