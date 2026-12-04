@@ -14,7 +14,7 @@ public class AggregationService : IAggregationService
         _logger = logger;
     }
 
-    public async Task<AggregatedResponse> GetAggregatedDataAsync(CancellationToken cancellationToken)
+    public async Task<AggregatedResponse> GetAggregatedDataAsync(AggregationQuery query, CancellationToken cancellationToken)
     {
         // Start all calls first, then wait for all of them, so they run in parallel.
         List<Task<SourceResult>> tasks = _clients
@@ -23,12 +23,45 @@ public class AggregationService : IAggregationService
 
         SourceResult[] results = await Task.WhenAll(tasks);
 
+        IEnumerable<AggregatedItem> allItems = results.SelectMany(result => result.Items);
+        IEnumerable<AggregatedItem> filteredItems = FilterByCategory(allItems, query.Category);
+        IEnumerable<AggregatedItem> sortedItems = Sort(filteredItems, query.SortBy, query.Order);
+
         return new AggregatedResponse
         {
             GeneratedAt = DateTimeOffset.UtcNow,
             Sources = results.Select(ToSourceStatus).ToList(),
-            Items = results.SelectMany(result => result.Items).ToList()
+            Items = sortedItems.ToList()
         };
+    }
+
+    private static IEnumerable<AggregatedItem> FilterByCategory(IEnumerable<AggregatedItem> items, string? category)
+    {
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            return items;
+        }
+
+        return items.Where(item => string.Equals(item.Category, category, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // Items without a value (e.g. weather has no score) always go last, whatever the order.
+    private static IEnumerable<AggregatedItem> Sort(IEnumerable<AggregatedItem> items, SortBy sortBy, SortOrder order)
+    {
+        if (sortBy == SortBy.Relevance)
+        {
+            IOrderedEnumerable<AggregatedItem> scoredFirst = items.OrderBy(item => item.Score == null);
+
+            return order == SortOrder.Asc
+                ? scoredFirst.ThenBy(item => item.Score)
+                : scoredFirst.ThenByDescending(item => item.Score);
+        }
+
+        IOrderedEnumerable<AggregatedItem> datedFirst = items.OrderBy(item => item.Date == null);
+
+        return order == SortOrder.Asc
+            ? datedFirst.ThenBy(item => item.Date)
+            : datedFirst.ThenByDescending(item => item.Date);
     }
 
     // Never throws for a failing source: it is reported as unavailable,

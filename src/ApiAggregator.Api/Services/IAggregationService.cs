@@ -4,5 +4,5 @@ namespace ApiAggregator.Api.Services;
 
 public interface IAggregationService
 {
-    Task<AggregatedResponse> GetAggregatedDataAsync(CancellationToken cancellationToken);
+    Task<AggregatedResponse> GetAggregatedDataAsync(AggregationQuery query, CancellationToken cancellationToken);
 }

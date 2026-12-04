@@ -16,9 +16,9 @@ public class AggregationController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<AggregatedResponse>> Get(CancellationToken cancellationToken)
+    public async Task<ActionResult<AggregatedResponse>> Get([FromQuery] AggregationQuery query, CancellationToken cancellationToken)
     {
-        AggregatedResponse response = await _aggregationService.GetAggregatedDataAsync(cancellationToken);
+        AggregatedResponse response = await _aggregationService.GetAggregatedDataAsync(query, cancellationToken);
         return Ok(response);
     }
 }
