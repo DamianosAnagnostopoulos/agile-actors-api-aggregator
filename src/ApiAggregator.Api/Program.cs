@@ -1,6 +1,9 @@
+using ApiAggregator.Api.Auth;
 using ApiAggregator.Api.Clients;
 using ApiAggregator.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Http.Resilience;
+using Microsoft.IdentityModel.Tokens;
 using Polly;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
@@ -61,6 +64,32 @@ builder.Services.AddSingleton<IStatisticsService, StatisticsService>();
 // Checks the statistics every minute and logs a warning when an API slows down.
 builder.Services.AddHostedService<AnomalyDetectionService>();
 
+// JWT authentication, configured from the "Jwt" section of appsettings.json.
+IConfigurationSection jwtSection = builder.Configuration.GetSection(JwtSettings.SectionName);
+JwtSettings jwtSettings = jwtSection.Get<JwtSettings>()
+    ?? throw new InvalidOperationException("The Jwt section is missing from the configuration.");
+
+builder.Services.Configure<JwtSettings>(jwtSection);
+builder.Services.AddSingleton<ITokenService, TokenService>();
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        // Every request's token must pass all of these checks.
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwtSettings.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwtSettings.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = jwtSettings.GetSigningKey(),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1)
+        };
+    });
+
 WebApplication app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -70,6 +99,8 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
+// Order matters: first find out who the user is, then check what they may access.
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

@@ -30,7 +30,41 @@ The API listens on `http://localhost:5159`. The OpenAPI document is at
 dotnet test
 ```
 
+## Authentication
+
+`/api/aggregate` and `/api/stats` require a JWT. Get one from the login endpoint with the demo user:
+
+```bash
+curl -X POST http://localhost:5159/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"demo","password":"demo123"}'
+```
+
+```json
+{ "accessToken": "eyJhbGciOiJIUzI1NiIs...", "tokenType": "Bearer", "expiresAt": "2026-12-04T10:15:00+00:00" }
+```
+
+Send it with every request:
+
+```bash
+curl http://localhost:5159/api/aggregate -H "Authorization: Bearer <accessToken>"
+```
+
+Without a valid token the API returns `401 Unauthorized`. Tokens expire after 60 minutes.
+
+The file `src/ApiAggregator.Api/ApiAggregator.Api.http` has ready-made requests (login, then the
+other endpoints with the token) for VS Code's REST Client or Visual Studio.
+
+> **Development only.** The signing key and the demo user are in `appsettings.json` so the
+> project runs with no setup. In production the key would come from user secrets, environment
+> variables or a key vault, and users from a user store with hashed passwords or an identity provider.
+
 ## Endpoints
+
+### `POST /api/auth/login`
+
+Body: `{ "username": "...", "password": "..." }`. Returns `200 OK` with a token, `401 Unauthorized`
+for wrong credentials, or `400 Bad Request` if a field is missing.
 
 ### `GET /api/aggregate`
 
@@ -106,8 +140,9 @@ Only real calls to the external APIs are counted. Responses served from the cach
 
 ```
 src/ApiAggregator.Api/
+  Auth/          JwtSettings, TokenService
   Clients/       One client per external API, plus the JSON DTOs and ApiUrls
-  Controllers/   AggregationController, StatsController
+  Controllers/   AggregationController, StatsController, AuthController
   Models/        AggregatedItem, AggregatedResponse, AggregationQuery, ApiStatistics, ...
   Services/      AggregationService, StatisticsService
 tests/ApiAggregator.Tests/
@@ -126,6 +161,8 @@ tests/ApiAggregator.Tests/
   Filtering and sorting run on the cached data. Failures are not cached.
 - **Statistics.** `StatisticsService` is a singleton shared by all requests. It is thread-safe:
   a `ConcurrentDictionary` holds one set of counters per API, updated with `Interlocked`.
+- **Authentication.** JWT bearer tokens signed with HMAC-SHA256. `TokenService` issues them,
+  and the JWT middleware validates issuer, audience, signature and expiry on every request.
 - **Anomaly detection.** `AnomalyDetectionService` is a background service that runs every
   minute. If an API's average response time over the last 5 minutes is more than 50% slower
   than its overall average, it logs a warning.

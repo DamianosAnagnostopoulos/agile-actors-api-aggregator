@@ -1,6 +1,36 @@
 @ApiAggregator.Api_HostAddress = http://localhost:5159
 
-GET {{ApiAggregator.Api_HostAddress}}/openapi/v1.json
-Accept: application/json
+### 1. Log in with the demo user and get a token
+# @name login
+POST {{ApiAggregator.Api_HostAddress}}/api/auth/login
+Content-Type: application/json
 
-###
+{
+  "username": "demo",
+  "password": "demo123"
+}
+
+### The token from the login response, used by the requests below
+@token = {{login.response.body.$.accessToken}}
+
+### 2. All sources, newest first
+GET {{ApiAggregator.Api_HostAddress}}/api/aggregate
+Authorization: Bearer {{token}}
+
+### 3. Only news, most popular first
+GET {{ApiAggregator.Api_HostAddress}}/api/aggregate?category=news&sortBy=relevance&order=desc
+Authorization: Bearer {{token}}
+
+### 4. Request statistics
+GET {{ApiAggregator.Api_HostAddress}}/api/stats
+Authorization: Bearer {{token}}
+
+### 5. Without a token: 401 Unauthorized
+GET {{ApiAggregator.Api_HostAddress}}/api/aggregate
+
+### 6. Invalid sortBy: 400 Bad Request
+GET {{ApiAggregator.Api_HostAddress}}/api/aggregate?sortBy=xyz
+Authorization: Bearer {{token}}
+
+### OpenAPI document (Development only)
+GET {{ApiAggregator.Api_HostAddress}}/openapi/v1.json
