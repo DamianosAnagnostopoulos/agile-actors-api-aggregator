@@ -1,16 +1,24 @@
 using ApiAggregator.Api.Clients;
 using ApiAggregator.Api.Models;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace ApiAggregator.Api.Services;
 
 public class AggregationService : IAggregationService
 {
+    private static readonly TimeSpan CacheDuration = TimeSpan.FromMinutes(5);
+
     private readonly IEnumerable<IExternalApiClient> _clients;
+    private readonly IMemoryCache _cache;
     private readonly ILogger<AggregationService> _logger;
 
-    public AggregationService(IEnumerable<IExternalApiClient> clients, ILogger<AggregationService> logger)
+    public AggregationService(
+        IEnumerable<IExternalApiClient> clients,
+        IMemoryCache cache,
+        ILogger<AggregationService> logger)
     {
         _clients = clients;
+        _cache = cache;
         _logger = logger;
     }
 
@@ -72,7 +80,7 @@ public class AggregationService : IAggregationService
     {
         try
         {
-            List<AggregatedItem> items = await client.GetItemsAsync(cancellationToken);
+            List<AggregatedItem> items = await GetItemsWithCacheAsync(client, cancellationToken);
             return Available(client.Name, items);
         }
         catch (Exception ex)
@@ -80,6 +88,23 @@ public class AggregationService : IAggregationService
             _logger.LogWarning(ex, "Source {Source} failed", client.Name);
             return Unavailable(client.Name, ex.Message);
         }
+    }
+
+    // Only successful results are cached. If a call fails, nothing is stored,
+    // so the next request tries the source again instead of remembering the failure.
+    private async Task<List<AggregatedItem>> GetItemsWithCacheAsync(IExternalApiClient client, CancellationToken cancellationToken)
+    {
+        string cacheKey = "items:" + client.Name;
+
+        if (_cache.TryGetValue(cacheKey, out List<AggregatedItem>? cachedItems) && cachedItems != null)
+        {
+            return cachedItems;
+        }
+
+        List<AggregatedItem> items = await client.GetItemsAsync(cancellationToken);
+        _cache.Set(cacheKey, items, CacheDuration);
+
+        return items;
     }
 
     private static SourceResult Available(string source, List<AggregatedItem> items)

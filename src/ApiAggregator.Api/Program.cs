@@ -52,6 +52,7 @@ builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<Op
 builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<HackerNewsClient>());
 builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<GitHubClient>());
 
+builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IAggregationService, AggregationService>();
 
 WebApplication app = builder.Build();
