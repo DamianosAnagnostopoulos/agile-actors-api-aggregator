@@ -9,7 +9,7 @@ using Polly;
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(); //Only for Development, see below
 
 // Retries and timeouts for every HttpClient, so all external API clients get them.
 builder.Services.ConfigureHttpClientDefaults(http =>
@@ -97,6 +97,7 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
+// Kept for production. When running on HTTP only, it logs a harmless "Failed to determine the https port" warning.
 app.UseHttpsRedirection();
 
 // Order matters: first find out who the user is, then check what they may access.
