@@ -56,6 +56,7 @@ builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<Ha
 builder.Services.AddTransient<IExternalApiClient>(sp => sp.GetRequiredService<GitHubClient>());
 
 builder.Services.AddMemoryCache();
+// Scoped: one instance per request. It keeps no state of its own; the cache and the statistics it uses are singletons.
 builder.Services.AddScoped<IAggregationService, AggregationService>();
 
 // Singleton: one shared set of counters for the whole application.

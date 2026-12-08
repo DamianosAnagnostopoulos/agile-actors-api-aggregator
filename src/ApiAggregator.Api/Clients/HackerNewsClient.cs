@@ -2,6 +2,10 @@ using ApiAggregator.Api.Models;
 
 namespace ApiAggregator.Api.Clients;
 
+/// <summary>
+/// A client for fetching data from the Hacker News API and mapping it to the common AggregatedItem shape.
+/// Failures are not caught here: the exception goes up to AggregationService, which reports the source as unavailable and keeps the data from the other sources.
+/// </summary>
 public class HackerNewsClient : IExternalApiClient
 {
     private readonly HttpClient _httpClient;
@@ -15,6 +19,7 @@ public class HackerNewsClient : IExternalApiClient
 
     public async Task<List<AggregatedItem>> GetItemsAsync(CancellationToken cancellationToken)
     {
+        // Fetch the front page of Hacker News and deserialize it into a HackerNewsResponse object.
         HackerNewsResponse? response =
             await _httpClient.GetFromJsonAsync<HackerNewsResponse>(ApiUrls.HackerNews.FrontPage, cancellationToken);
 
@@ -25,7 +30,7 @@ public class HackerNewsClient : IExternalApiClient
 
         return response.Hits
             .Where(HasTitle)
-            .Select(ToAggregatedItem)
+            .Select(ToAggregatedItem) // Map HackerNewsHit to AggregatedItem
             .ToList();
     }
 

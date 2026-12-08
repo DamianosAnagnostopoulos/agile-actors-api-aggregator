@@ -3,6 +3,10 @@ using ApiAggregator.Api.Models;
 
 namespace ApiAggregator.Api.Clients;
 
+/// <summary>
+/// A client for fetching data from the Open-Meteo API and mapping it to the common AggregatedItem shape.
+/// Failures are not caught here: the exception goes up to AggregationService, which reports the source as unavailable and keeps the data from the other sources.
+/// </summary>
 public class OpenMeteoClient : IExternalApiClient
 {
     private readonly HttpClient _httpClient;

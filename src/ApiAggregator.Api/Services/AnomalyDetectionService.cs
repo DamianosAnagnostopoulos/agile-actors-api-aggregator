@@ -23,6 +23,10 @@ public class AnomalyDetectionService : BackgroundService
         _logger = logger;
     }
 
+    /// <summary>
+    /// Returns true if the recent average is more than 50% slower than the overall average.
+    /// Public static method so it can be unit tested without starting the background service.
+    /// </summary>
     public static bool IsSlowdown(double recentAverage, double overallAverage)
     {
         return recentAverage > overallAverage * SlowdownFactor;

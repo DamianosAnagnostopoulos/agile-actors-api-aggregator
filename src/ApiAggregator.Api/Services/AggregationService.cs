@@ -33,6 +33,7 @@ public class AggregationService : IAggregationService
             .Select(client => FetchFromSourceAsync(client, cancellationToken))
             .ToList();
 
+        // Wait for all tasks to complete, even if some fail. Each task returns a SourceResult indicating success or failure.
         SourceResult[] results = await Task.WhenAll(tasks);
 
         IEnumerable<AggregatedItem> allItems = results.SelectMany(result => result.Items);

@@ -159,6 +159,8 @@ tests/ApiAggregator.Tests/
   errors (5xx, 408, 429, network errors), and a 3 s timeout per attempt.
 - **Caching.** Successful results are cached per source with `IMemoryCache` for 5 minutes.
   Filtering and sorting run on the cached data. Failures are not cached.
+  The cache lives in the memory of the process, so it is lost on restart and each instance
+  has its own copy. When running several instances, `IDistributedCache` with Redis would share it.
 - **Statistics.** `StatisticsService` is a singleton shared by all requests. It is thread-safe:
   a `ConcurrentDictionary` holds one set of counters per API, updated with `Interlocked`.
 - **Authentication.** JWT bearer tokens signed with HMAC-SHA256. `TokenService` issues them,

@@ -12,6 +12,9 @@ public class StatisticsService : IStatisticsService
     private const long FastThresholdMs = 100;
     private const long SlowThresholdMs = 200;
 
+    // The dictionary is thread-safe, so many threads can record at the same time without locks and without losing an update.
+    // Each API has its own ApiCounters instance, which is also thread-safe.
+    // The dictionary is never cleared, so it will keep growing if new APIs are added over time. This is acceptable because the number of APIs is expected to be small and bounded.
     private readonly ConcurrentDictionary<string, ApiCounters> _counters =
         new ConcurrentDictionary<string, ApiCounters>();
 
@@ -70,6 +73,8 @@ public class StatisticsService : IStatisticsService
         // Older entries are removed, so the list only keeps the recent period.
         public double? GetRecentAverage(DateTimeOffset since)
         {
+            // Remove old entries and compute the average of the remaining ones. This is done under a lock to ensure thread safety.
+            // Only one thread at a time can enter, but the lock is held for a short time, so it should not cause contention.
             lock (_recentRequestsLock)
             {
                 _recentRequests.RemoveAll(request => request.Time < since);
